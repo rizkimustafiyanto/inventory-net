@@ -78,16 +78,35 @@ jobs:
     env:
       TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
     steps:
+      - name: Check Scheduled Backup Toggle Secret
+        id: check_schedule
+        env:
+          ENABLE_AUTO_BACKUP: ${{ secrets.ENABLE_AUTO_BACKUP }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            VAL=$(echo "${ENABLE_AUTO_BACKUP:-false}" | tr '[:upper:]' '[:lower:]' | xargs)
+            if [ "${VAL}" != "true" ] && [ "${VAL}" != "1" ] && [ "${VAL}" != "yes" ] && [ "${VAL}" != "on" ]; then
+              echo "[backup] Scheduled backup dinonaktifkan (secret ENABLE_AUTO_BACKUP='${ENABLE_AUTO_BACKUP:-unset}')."
+              echo "[backup] Untuk mengaktifkan cron backup otomatis, set secret ENABLE_AUTO_BACKUP=true di GitHub Environment/Repository Secrets."
+              echo "should_run=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "should_run=true" >> "$GITHUB_OUTPUT"
+
       - name: Checkout Repository
+        if: ${{ steps.check_schedule.outputs.should_run == 'true' }}
         uses: actions/checkout@v4
 
       - name: Connect to Tailscale
-        if: ${{ env.TAILSCALE_AUTHKEY != '' }}
+        if: ${{ steps.check_schedule.outputs.should_run == 'true' && env.TAILSCALE_AUTHKEY != '' }}
         uses: tailscale/github-action@v3
         with:
           authkey: ${{ env.TAILSCALE_AUTHKEY }}
 
       - name: Validate Required Secrets
+        if: ${{ steps.check_schedule.outputs.should_run == 'true' }}
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -101,6 +120,7 @@ jobs:
           fi
 
       - name: Setup SSH Key
+        if: ${{ steps.check_schedule.outputs.should_run == 'true' }}
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
         run: |
@@ -109,6 +129,7 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
 
       - name: Execute Backup on VPS
+        if: ${{ steps.check_schedule.outputs.should_run == 'true' }}
         id: run_backup
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -155,6 +176,7 @@ jobs:
           echo "target_env=${TARGET_ENV}" >> "$GITHUB_OUTPUT"
 
       - name: Download Backup File to Runner
+        if: ${{ steps.check_schedule.outputs.should_run == 'true' }}
         id: download_backup
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -169,6 +191,7 @@ jobs:
           echo "local_file=/tmp/backups/${BACKUP_NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Upload Backup to GitHub Actions Artifacts
+        if: ${{ steps.check_schedule.outputs.should_run == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: db-backup-${{ steps.run_backup.outputs.target_env }}-${{ steps.run_backup.outputs.backup_name }}
@@ -176,6 +199,7 @@ jobs:
           retention-days: 90
 
       - name: Send Backup & Notification to Telegram Bot
+        if: ${{ steps.check_schedule.outputs.should_run == 'true' }}
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
