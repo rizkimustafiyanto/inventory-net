@@ -25,6 +25,8 @@ Semua secret di bawah ini diisi melalui GitHub repository Anda di:
 | 12 | `BACKEND_ENV` | **Wajib** | Konfigurasi App | *(Blok teks variabel .NET)* | *(Blok teks variabel .NET)* |
 | 13 | `FRONTEND_ENV` | **Wajib** | Konfigurasi App | *(Blok teks variabel Next.js)* | *(Blok teks variabel Next.js)* |
 | 14 | `TAILSCALE_AUTHKEY` | **Wajib (Jika Home Server/Tailscale)** | Akses Tailnet | `tskey-auth-...` | `tskey-auth-...` |
+| 15 | `ENABLE_AUTO_BACKUP` | Opsional (Default: nonaktif) | Cron Backup | `true` / `false` | `true` / `false` |
+| 16 | `ENABLE_AUTO_BACKUP_UPLOADS` | Opsional (Override) | Cron Backup Uploads | `true` / `false` | `true` / `false` |
 
 ---
 
